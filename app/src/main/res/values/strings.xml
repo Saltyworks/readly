@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Readly</string>
+    <string name="widget_name">Readly word</string>
+    <string name="widget_desc">Shows a saved word from your cards</string>
+</resources>
