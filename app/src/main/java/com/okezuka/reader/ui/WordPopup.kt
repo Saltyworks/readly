@@ -103,12 +103,40 @@ fun WordPopup(
                         }
                         result?.pos?.takeIf { it.isNotBlank() }?.let { Pill(it, Ok.TextDim, Ok.SurfaceHi) }
                     }
+                    // "Add to Cards" sits right under the word so it is always visible
+                    result?.let { r ->
+                        Spacer(Modifier.height(10.dp))
+                        Row {
+                            var added by remember(tap) { mutableStateOf(saved) }
+                            Button(
+                                onClick = {
+                                    Repo.addCard(Card(Repo.newId(), r.word, r.meaning, r.pos, tap.sentence, r.sentenceTranslation, r.srcLang, settings.meaningLang, bookTitle))
+                                    added = true
+                                    WordWidget.refresh(ctx)
+                                },
+                                enabled = !added, shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(containerColor = Ok.Accent, contentColor = Ok.BgDeep, disabledContainerColor = Ok.KnownDim, disabledContentColor = Ok.Known),
+                            ) {
+                                Icon(if (added) Icons.Outlined.Check else Icons.Outlined.Add, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp)); Text(if (added) "In Cards" else "Add to Cards", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
                     val r = result
                     when {
                         error != null -> {
                             Spacer(Modifier.height(10.dp))
                             Text(error!!, color = Ok.Error, fontSize = 13.sp)
-                            TextButton(onClick = { retry++ }) { Text("Try again", color = Ok.Accent) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { retry++ }) { Text("Try again", color = Ok.Accent) }
+                                Spacer(Modifier.weight(1f))
+                                var addedOffline by remember(tap) { mutableStateOf(saved) }
+                                // save the word anyway; its meaning is filled in when the phone is online again
+                                TextButton(enabled = !addedOffline, onClick = {
+                                    Repo.addCard(Card(Repo.newId(), tap.word, "", "", tap.sentence, "", srcLang.ifBlank { settings.bookLang }, settings.meaningLang, bookTitle))
+                                    addedOffline = true; WordWidget.refresh(ctx)
+                                }) { Text(if (addedOffline) "In Cards" else "Add to Cards", color = Ok.Accent) }
+                            }
                         }
                         r == null -> Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(16.dp), color = Ok.Accent, strokeWidth = 2.dp)
@@ -136,19 +164,6 @@ fun WordPopup(
                                 Icon(if (r.engine == Engine.ON_DEVICE) Icons.Outlined.OfflineBolt else Icons.Outlined.Translate, null, tint = Ok.TextFaint, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(r.engine.label, color = Ok.TextFaint, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                var added by remember(tap) { mutableStateOf(saved) }
-                                Button(
-                                    onClick = {
-                                        Repo.addCard(Card(Repo.newId(), r.word, r.meaning, r.pos, tap.sentence, r.sentenceTranslation, r.srcLang, settings.meaningLang, bookTitle))
-                                        added = true
-                                        WordWidget.refresh(ctx)
-                                    },
-                                    enabled = !added, shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Ok.Accent, contentColor = Ok.BgDeep, disabledContainerColor = Ok.KnownDim, disabledContentColor = Ok.Known),
-                                ) {
-                                    Icon(if (added) Icons.Outlined.Check else Icons.Outlined.Add, null, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp)); Text(if (added) "In Cards" else "Add to Cards", fontWeight = FontWeight.SemiBold)
-                                }
                             }
                         }
                     }

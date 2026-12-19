@@ -88,7 +88,7 @@ object TranslationService {
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) {
                 if (src.isNotBlank() && onDeviceReady(src, tgt)) onDeviceLookup(word, sentence, src, tgt)
-                else throw IllegalStateException("No internet connection. Download offline packs for ${Languages.name(src)} and ${Languages.name(tgt)} in Settings to translate without internet.")
+                else throw IllegalStateException("Couldn't reach Google Translate (${e.message ?: e.javaClass.simpleName}). You can still add the word to Cards, or download offline packs for ${Languages.name(src)} and ${Languages.name(tgt)} in Settings to translate without internet.")
             }
         }
         synchronized(cache) { cache[key] = result }

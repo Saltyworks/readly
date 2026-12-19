@@ -80,6 +80,13 @@ fun CardsScreen(startReview: (Int) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Card?>(null) }
     val shown = if (deck in decks.indices) decks[deck] else cards.sortedBy { it.createdAt }
+    // fill in meanings for words saved while offline
+    androidx.compose.runtime.LaunchedEffect(cards.count { it.meaning.isBlank() }) {
+        cards.filter { it.meaning.isBlank() }.forEach { c ->
+            runCatching { com.okezuka.reader.translate.TranslationService.lookup(c.word, c.sentence, c.srcLang, c.tgtLang, settings.preferOnDevice) }
+                .onSuccess { l -> Repo.updateCard(c.id) { it.copy(meaning = l.meaning, pos = l.pos, sentenceTranslation = l.sentenceTranslation) } }
+        }
+    }
     val due = shown.count { !it.known || it.nextReview <= System.currentTimeMillis() }
 
     LazyVerticalGrid(

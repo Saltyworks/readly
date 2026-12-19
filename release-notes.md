@@ -1,1 +1,2 @@
-First release of Readly: read PDF, EPUB and TXT books, tap words to translate, flashcards, tablet layout and automatic updates.
+- "Add to Cards" now sits right under the word in the popup, so it's always visible.
+- You can add a word to Cards even when the translation can't load. Its meaning is filled in once you're back online.
