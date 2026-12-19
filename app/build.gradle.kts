@@ -4,8 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Version comes from the release tag (v1.2.3 -> -PappVersion=1.2.3). versionCode = 1.2.3 -> 10203.
-val appVersion = (findProperty("appVersion") as String?) ?: "1.0.0"
+// Version comes from version.txt (1.2.3). versionCode = 1.2.3 -> 10203.
+val appVersion = (findProperty("appVersion") as String?) ?: rootProject.file("version.txt").readText().trim()
 val appVersionCode = appVersion.split(".").map { it.toIntOrNull() ?: 0 }.let { p -> p.getOrElse(0) { 1 } * 10000 + p.getOrElse(1) { 0 } * 100 + p.getOrElse(2) { 0 } }
 
 android {

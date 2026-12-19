@@ -1,10 +1,12 @@
 name: Release
 
-# Push a tag like v1.0.1 to build, sign and publish a new version.
+# Change version.txt (and release-notes.md) on main to publish a new version.
 # Installed apps find it on their next launch and offer to update.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["version.txt"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,40 +17,52 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Read version
+        id: v
+        run: |
+          VERSION="$(tr -d '[:space:]' < version.txt)"
+          IFS=. read -r MA MI PA <<< "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$(( ${MA:-0} * 10000 + ${MI:-0} * 100 + ${PA:-0} ))" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if already released
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.v.outputs.version }}" >/dev/null 2>&1; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+
       - uses: actions/setup-java@v4
+        if: steps.exists.outputs.skip != 'true'
         with:
           distribution: temurin
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Restore signing key
-        env:
-          KEYSTORE_B64: ${{ secrets.READLY_KEYSTORE_B64 }}
-        run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/readly.jks"
+        if: steps.exists.outputs.skip != 'true'
 
       - name: Build signed APKs
+        if: steps.exists.outputs.skip != 'true'
         env:
-          READLY_KEYSTORE: ${{ runner.temp }}/readly.jks
+          KEYSTORE_B64: ${{ secrets.READLY_KEYSTORE_B64 }}
           READLY_KEYSTORE_PASSWORD: ${{ secrets.READLY_KEYSTORE_PASSWORD }}
           READLY_KEY_ALIAS: ${{ secrets.READLY_KEY_ALIAS }}
           READLY_KEY_PASSWORD: ${{ secrets.READLY_KEY_PASSWORD }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/readly.jks"
+          export READLY_KEYSTORE="$RUNNER_TEMP/readly.jks"
           chmod +x gradlew
-          ./gradlew assembleRelease -PappVersion="$VERSION" --no-daemon
-          IFS=. read -r MA MI PA <<< "$VERSION"
-          CODE=$(( ${MA:-0} * 10000 + ${MI:-0} * 100 + ${PA:-0} ))
+          ./gradlew assembleRelease --no-daemon
           mkdir dist
           for abi in arm64-v8a armeabi-v7a x86_64 universal; do
-            cp "app/build/outputs/apk/release/app-$abi-release.apk" "dist/readly-$abi-$CODE.apk"
+            cp "app/build/outputs/apk/release/app-$abi-release.apk" "dist/readly-$abi-${{ steps.v.outputs.code }}.apk"
           done
           ls -la dist
 
       - name: Publish release
+        if: steps.exists.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
-          [ -z "$NOTES" ] && NOTES="Readly ${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" dist/*.apk --title "Readly ${GITHUB_REF_NAME#v}" --notes "$NOTES"
+          gh release create "v${{ steps.v.outputs.version }}" dist/*.apk \
+            --target "$GITHUB_SHA" --title "Readly ${{ steps.v.outputs.version }}" --notes-file release-notes.md
